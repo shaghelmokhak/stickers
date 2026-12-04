@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>استيكرات بصوت 🎙️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #0f1419;
+    color: #e7e9ea;
+    min-height: 100vh;
+    padding: 16px 14px 40px;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 { font-size: 28px; margin-bottom: 6px; }
+  header p { color: #9fb0bd; font-size: 15px; line-height: 1.6; }
+  .card {
+    background: #1a222b;
+    border: 1px solid #2b3947;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 19px; margin-bottom: 12px; }
+  .card .hint { color: #9fb0bd; font-size: 13px; margin-top: 8px; line-height: 1.6; }
+  canvas {
+    display: block;
+    width: 100%;
+    max-width: 512px;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+    background: #0a0e12 repeating-conic-gradient(#141b22 0% 25%, #0a0e12 0% 50%) 0 0 / 24px 24px;
+    border-radius: 12px;
+    border: 1px solid #2b3947;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  label.file-btn, button {
+    display: block;
+    width: 100%;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 16px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: center;
+    margin-top: 10px;
+    transition: opacity .15s;
+  }
+  button:active, label.file-btn:active { opacity: .8; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: #25d366; color: #08270f; }
+  .btn-blue { background: #1f6feb; color: #fff; }
+  .btn-red { background: #e0245e; color: #fff; }
+  .btn-purple { background: #7c3aed; color: #fff; }
+  .btn-dark { background: #2b3947; color: #e7e9ea; }
+  input[type="file"] { display: none; }
+  input[type="text"], select {
+    width: 100%;
+    background: #0f1419;
+    border: 1px solid #2b3947;
+    border-radius: 10px;
+    color: #e7e9ea;
+    padding: 11px 12px;
+    font-size: 16px;
+    font-family: inherit;
+    margin-top: 10px;
+  }
+  input[type="text"]::placeholder { color: #64798a; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .slider-row span { font-size: 14px; color: #9fb0bd; white-space: nowrap; }
+  input[type="range"] { flex: 1; accent-color: #25d366; height: 28px; }
+  .video-controls { display: none; margin-top: 6px; border-top: 1px dashed #2b3947; padding-top: 6px; }
+  .rec-status { text-align: center; margin-top: 10px; font-size: 15px; color: #9fb0bd; min-height: 22px; }
+  .rec-status .timer { font-size: 22px; font-weight: 700; color: #e7e9ea; font-variant-numeric: tabular-nums; }
+  .rec-dot {
+    display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+    background: #e0245e; margin-inline-end: 6px; vertical-align: middle;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  audio { width: 100%; margin-top: 12px; display: none; }
+  .msg {
+    display: none;
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 12px;
+  }
+  .msg.error { background: #3a1522; border: 1px solid #e0245e; color: #ffb3c8; display: block; }
+  .msg.ok { background: #12351f; border: 1px solid #25d366; color: #b9f4cd; display: block; }
+  .lib-item { border: 1px solid #2b3947; border-radius: 12px; padding: 10px; margin-top: 12px; background: #141b22; }
+  .lib-item img, .lib-item video { width: 100%; border-radius: 8px; display: block; background: #000; }
+  .lib-item audio { width: 100%; display: block; margin-top: 0; }
+  .lib-meta { color: #9fb0bd; font-size: 12px; margin-top: 8px; text-align: center; }
+  .lib-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .lib-actions button { width: auto; flex: 1; margin-top: 0; padding: 9px 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>استيكرات بصوت 🎙️</h1>
+    <p>استيكر من فيديو بصوته الأصلي 🎬🔊 أو من صورة 🖼️ — وسجّل صوتك لو حابب، واحفظ شغلك في مكتبتك هنا على موبايلك وابعه على واتساب</p>
+  </header>
+
+  <!-- ===== Sticker / video maker ===== -->
+  <section class="card">
+    <h2>🖼️ اعمل الاستيكر أو الفيديو</h2>
+    <canvas id="stickerCanvas" width="512" height="512"></canvas>
+    <label class="file-btn btn-blue" for="mediaInput">📷 اختار صورة أو فيديو 🎬</label>
+    <input type="file" id="mediaInput" accept="image/*,video/*">
+    <div class="slider-row">
+      <span>🔍 تكبير</span>
+      <input type="range" id="zoomSlider" min="1" max="3" step="0.01" value="1">
+    </div>
+    <p class="hint">اسحب الصورة أو الفيديو بإصبعك عشان تظبط مكانه، واستخدم التكبير عشان تقرّب أو تبعّد.</p>
+    <input type="text" id="textTop" placeholder="نص فوق ✏️" maxlength="40">
+    <input type="text" id="textBottom" placeholder="نص تحت ✏️" maxlength="40">
+    <button class="btn-primary" id="downloadStickerBtn">⬇️ تحميل الاستيكر (صورة)</button>
+    <button class="btn-dark" id="saveStickerBtn" disabled>💾 احفظ الاستيكر في مكتبتي</button>
+
+    <div class="video-controls" id="videoControls">
+      <div class="slider-row">
+        <span>⏱️ مدة المقطع</span>
+        <select id="clipLen" style="margin-top:0; flex:1;">
+          <option value="2">ثانيتين</option>
+          <option value="3">٣ ثواني</option>
+          <option value="4" selected>٤ ثواني</option>
+          <option value="5">٥ ثواني</option>
+          <option value="6">٦ ثواني</option>
+        </select>
+      </div>
+      <div class="slider-row">
+        <span>▶️ بداية المقطع: <b id="startLabel">٠</b> ث</span>
+        <input type="range" id="startSlider" min="0" max="0" step="0.1" value="0">
+      </div>
+      <button class="btn-purple" id="downloadVideoBtn">🎬 تحميل الفيديو (بالصوت الأصلي)</button>
+      <button class="btn-dark" id="saveVideoBtn" disabled>💾 احفظ الفيديو في مكتبتي</button>
+      <p class="hint">الفيديو هينزل بصيغة WebM <b>وبصوته الأصلي جواه</b> 🔊 — زي مقاطع الجُمل المشهورة من الأفلام، تقدر تبعته على واتساب على طول.</p>
+    </div>
+    <div class="msg" id="stickerMsg"></div>
+  </section>
+
+  <!-- ===== Voice recorder (optional) ===== -->
+  <section class="card">
+    <h2>🎙️ الصوت (اختياري)</h2>
+    <p class="hint" style="margin-top:0;">الصوت مش إجباري خالص — الاستيكر والفيديو يقدروا ينزلوا ويتبعتوا من غير أي تسجيل. سجّل بس لو حابب تبعت صوتك معاهم.</p>
+    <button class="btn-red" id="recordBtn">⏺️ سجّل صوتك</button>
+    <button class="btn-dark" id="stopBtn" disabled>⏹️ وقّف التسجيل</button>
+    <div class="rec-status" id="recStatus">لسه مفيش تسجيل</div>
+    <audio id="audioPlayer" controls></audio>
+    <button class="btn-primary" id="downloadAudioBtn" disabled>⬇️ تحميل الصوت</button>
+    <button class="btn-dark" id="saveAudioBtn" disabled>💾 احفظ الصوت في مكتبتي</button>
+    <div class="msg" id="voiceMsg"></div>
+  </section>
+
+  <!-- ===== Share ===== -->
+  <section class="card">
+    <h2>📤 ابعت على واتساب</h2>
+    <button class="btn-primary" id="shareBtn">💬 مشاركة لواتساب</button>
+    <p class="hint">لو جهازك بيدعم المشاركة بالملفات، هيتفتح واتساب بالاستيكر أو الفيديو (والصوت لو سجّلته) جاهزين. لو لأ، هننزّل الملفات عندك وتبعتها بنفسك من واتساب.</p>
+    <div class="msg" id="shareMsg"></div>
+  </section>
+
+  <!-- ===== My library (IndexedDB, on this device only) ===== -->
+  <section class="card">
+    <h2>📚 مكتبتي</h2>
+    <p class="hint" style="margin-top:0;">كل اللي بتحفظه هنا بيقعد على موبايلك نفسه (في نفس المتصفح) وبيفضل موجود حتى لو قفلت الصفحة ورجعت — من غير حسابات ولا سيرفر. دي الباك بتاعتك الخاصة 😎</p>
+    <p class="hint" id="libEmpty">لسه مفيش حاجات محفوظة — اعمل استيكر أو فيديو أو سجّل صوت ودوس «احفظ في مكتبتي».</p>
+    <div id="libList"></div>
+    <div class="msg" id="libMsg"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  function showMsg(el, text, type) {
+    el.textContent = text;
+    el.className = "msg" + (type ? " " + type : "");
+    el.style.display = type ? "block" : "none";
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function arabicNum(n) {
+    return String(n).replace(/\d/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; });
+  }
+
+  /* ============ Media (photo or video) on canvas ============ */
+  var canvas = document.getElementById("stickerCanvas");
+  var ctx = canvas.getContext("2d");
+  var SIZE = 512;
+
+  var mediaType = null;        // 'image' | 'video'
+  var img = null;              // HTMLImageElement
+  var vid = document.createElement("video");
+  vid.muted = true;
+  vid.loop = true;
+  vid.playsInline = true;
+  vid.setAttribute("playsinline", "");
+  var mediaURL = null;
+
+  var zoom = 1;
+  var offsetX = 0, offsetY = 0;
+  var textTopEl = document.getElementById("textTop");
+  var textBottomEl = document.getElementById("textBottom");
+  var stickerMsg = document.getElementById("stickerMsg");
+  var videoControls = document.getElementById("videoControls");
+  var clipLenEl = document.getElementById("clipLen");
+  var startSlider = document.getElementById("startSlider");
+  var startLabel = document.getElementById("startLabel");
+  var downloadStickerBtn = document.getElementById("downloadStickerBtn");
+  var downloadVideoBtn = document.getElementById("downloadVideoBtn");
+  var lastVideoBlob = null;
+
+  function mediaDims() {
+    if (mediaType === "image" && img) return { w: img.width, h: img.height };
+    if (mediaType === "video" && vid.videoWidth) return { w: vid.videoWidth, h: vid.videoHeight };
+    return null;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    var d = mediaDims();
+    if (d) {
+      var s = Math.max(SIZE / d.w, SIZE / d.h) * zoom; // cover fit × zoom
+      var w = d.w * s, h = d.h * s;
+      var x = (SIZE - w) / 2 + offsetX;
+      var y = (SIZE - h) / 2 + offsetY;
+      ctx.drawImage(mediaType === "image" ? img : vid, x, y, w, h);
+    } else {
+      ctx.fillStyle = "#64798a";
+      ctx.font = "bold 26px 'Segoe UI', Tahoma, Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("اختار صورة أو فيديو الأول 📷🎬", SIZE / 2, SIZE / 2);
+    }
+    drawMemeText(textTopEl.value, true);
+    drawMemeText(textBottomEl.value, false);
+  }
+
+  function drawMemeText(text, isTop) {
+    text = (text || "").trim();
+    if (!text) return;
+    var size = 52;
+    ctx.textAlign = "center";
+    ctx.textBaseline = isTop ? "top" : "bottom";
+    do {
+      ctx.font = "900 " + size + "px 'Segoe UI', Tahoma, Arial, sans-serif";
+      size -= 2;
+    } while (ctx.measureText(text).width > SIZE - 24 && size > 16);
+    var y = isTop ? 14 : SIZE - 14;
+    ctx.lineWidth = Math.max(4, size / 7);
+    ctx.strokeStyle = "#000";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.strokeText(text, SIZE / 2, y);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, SIZE / 2, y);
+  }
+
+  // continuous redraw while a video is loaded (preview + export both rely on it)
+  (function tick() {
+    if (mediaType === "video" && vid.readyState >= 2) draw();
+    requestAnimationFrame(tick);
+  })();
+
+  function resetTransform() {
+    zoom = 1;
+    offsetX = 0; offsetY = 0;
+    document.getElementById("zoomSlider").value = 1;
+  }
+
+  function updateStartSlider() {
+    if (mediaType !== "video" || !isFinite(vid.duration)) return;
+    var maxStart = Math.max(0, vid.duration - parseFloat(clipLenEl.value));
+    startSlider.max = maxStart.toFixed(1);
+    if (parseFloat(startSlider.value) > maxStart) startSlider.value = maxStart;
+    startLabel.textContent = arabicNum(parseFloat(startSlider.value).toFixed(1));
+  }
+
+  document.getElementById("mediaInput").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var isImage = /^image\//.test(file.type);
+    var isVideo = /^video\//.test(file.type);
+    if (!isImage && !isVideo) {
+      showMsg(stickerMsg, "الملف ده مش صورة ولا فيديو — اختار صورة أو فيديو وحاول تاني 🙏", "error");
+      return;
+    }
+    if (mediaURL) URL.revokeObjectURL(mediaURL);
+    mediaURL = URL.createObjectURL(file);
+    lastVideoBlob = null;
+    saveVideoBtn.disabled = true;
+    showMsg(stickerMsg, "", "");
+
+    if (isImage) {
+      mediaType = "image";
+      vid.pause();
+      exportVid.pause();
+      var image = new Image();
+      image.onload = function () {
+        img = image;
+        resetTransform();
+        videoControls.style.display = "none";
+        downloadStickerBtn.disabled = false;
+        saveStickerBtn.disabled = false;
+        draw();
+      };
+      image.onerror = function () {
+        showMsg(stickerMsg, "معرفتش أفتح الصورة دي — جرّب صورة تانية 🙏", "error");
+      };
+      image.src = mediaURL;
+    } else {
+      mediaType = "video";
+      img = null;
+      vid.src = mediaURL;
+      exportVid.src = mediaURL;
+      vid.onloadedmetadata = function () {
+        resetTransform();
+        startSlider.value = 0;
+        updateStartSlider();
+        videoControls.style.display = "block";
+        downloadStickerBtn.disabled = true;
+        saveStickerBtn.disabled = true;
+        vid.play().catch(function () {});
+        draw();
+      };
+      vid.onerror = function () {
+        showMsg(stickerMsg, "معرفتش أشغّل الفيديو ده — جرّب فيديو تاني 🙏", "error");
+      };
+    }
+  });
+
+  document.getElementById("zoomSlider").addEventListener("input", function (e) {
+    zoom = parseFloat(e.target.value) || 1;
+    draw();
+  });
+  textTopEl.addEventListener("input", draw);
+  textBottomEl.addEventListener("input", draw);
+  clipLenEl.addEventListener("change", updateStartSlider);
+  startSlider.addEventListener("input", function () {
+    startLabel.textContent = arabicNum(parseFloat(startSlider.value).toFixed(1));
+    if (mediaType === "video" && vid.readyState >= 1) {
+      try { vid.currentTime = parseFloat(startSlider.value); } catch (err) {}
+    }
+  });
+
+  // drag to reposition (mouse + touch via pointer events)
+  var dragging = false, lastX = 0, lastY = 0;
+  function canvasPoint(e) {
+    var r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (SIZE / r.width),
+      y: (e.clientY - r.top) * (SIZE / r.height)
+    };
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    if (!mediaType) return;
+    dragging = true;
+    var p = canvasPoint(e);
+    lastX = p.x; lastY = p.y;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!dragging || !mediaType) return;
+    var p = canvasPoint(e);
+    offsetX += p.x - lastX;
+    offsetY += p.y - lastY;
+    lastX = p.x; lastY = p.y;
+    draw();
+  });
+  ["pointerup", "pointercancel"].forEach(function (ev) {
+    canvas.addEventListener(ev, function () { dragging = false; });
+  });
+
+  function getStickerBlob() {
+    return new Promise(function (resolve) {
+      if (mediaType !== "image") { resolve(null); return; }
+      draw();
+      if (canvas.toBlob) canvas.toBlob(function (b) { resolve(b); }, "image/webp", 0.92);
+      else resolve(null);
+    });
+  }
+
+  downloadStickerBtn.addEventListener("click", function () {
+    if (mediaType === "video") {
+      showMsg(stickerMsg, "انت مختار فيديو 🎬 نزّله من زرار «تحميل الفيديو» اللي تحت.", "error");
+      return;
+    }
+    if (mediaType !== "image") {
+      showMsg(stickerMsg, "اختار صورة الأول عشان نعمل الاستيكر 📷", "error");
+      return;
+    }
+    getStickerBlob().then(function (blob) {
+      if (!blob) {
+        showMsg(stickerMsg, "المتصفح معرفش يطلّع الاستيكر — جرّب متصفح تاني 🙏", "error");
+        return;
+      }
+      downloadBlob(blob, "sticker.webp");
+      showMsg(stickerMsg, "تمام ✅ الاستيكر نزل عندك باسم sticker.webp — افتح واتساب وابعه كاستيكر.", "ok");
+    });
+  });
+
+  /* ---- Hidden export element: carries the video's ORIGINAL audio ----
+     The preview element stays muted; this twin is never muted. Its audio
+     is routed through WebAudio: a full-volume copy goes to a
+     MediaStreamDestination (that track is recorded), while the speaker
+     path goes through a gain of 0 so the phone stays silent during
+     export. The recorded file therefore contains the original sound. */
+  var exportVid = document.createElement("video");
+  exportVid.playsInline = true;
+  exportVid.setAttribute("playsinline", "");
+  exportVid.preload = "auto";
+  exportVid.style.cssText = "position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0;";
+  document.body.appendChild(exportVid);
+
+  var audioCtx = null, audioStreamDest = null;
+  function ensureAudioGraph() {
+    if (audioCtx && audioStreamDest) return true;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      audioCtx = new AC();
+      var srcNode = audioCtx.createMediaElementSource(exportVid);
+      audioStreamDest = audioCtx.createMediaStreamDestination();
+      srcNode.connect(audioStreamDest); // full-volume copy -> into the recording
+      var g = audioCtx.createGain();
+      g.gain.value = 0;                 // speakers stay silent during export
+      srcNode.connect(g);
+      g.connect(audioCtx.destination);
+      return true;
+    } catch (e) {
+      audioCtx = null;
+      audioStreamDest = null;
+      return false;
+    }
+  }
+
+  function getOriginalAudioTrack() {
+    // Preferred: WebAudio routing (silent phone, full original sound)
+    if (ensureAudioGraph()) {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioStreamDest.stream.getAudioTracks()[0];
+      if (t) return t;
+    }
+    // Fallback: capture the export element's own stream
+    try {
+      var cs = exportVid.captureStream ? exportVid.captureStream()
+             : (exportVid.mozCaptureStream ? exportVid.mozCaptureStream() : null);
+      if (cs) {
+        var ats = cs.getAudioTracks();
+        if (ats.length) return ats[0];
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /* ---- Video export: canvas video track + the video's ORIGINAL audio track ---- */
+  downloadVideoBtn.addEventListener("click", function () {
+    if (mediaType !== "video") {
+      showMsg(stickerMsg, "اختار فيديو الأول 🎬", "error");
+      return;
+    }
+    if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+      showMsg(stickerMsg, "المتصفح ده مش بيدعم تصدير الفيديو — جرّب تفتح الصفحة من كروم على موبايلك 🙏", "error");
+      return;
+    }
+    var clipLen = parseFloat(clipLenEl.value);
+    var startAt = parseFloat(startSlider.value) || 0;
+    var mime = "";
+    ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].forEach(function (m) {
+      if (!mime && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) mime = m;
+    });
+
+    downloadVideoBtn.disabled = true;
+    downloadVideoBtn.textContent = "⏳ بيتم تجهيز الفيديو…";
+    showMsg(stickerMsg, "", "");
+
+    // Combined stream: canvas (crop/zoom/text overlays) + original audio track
+    var canvasStream = canvas.captureStream(30);
+    var audioTrack = getOriginalAudioTrack();
+    var audioKept = !!audioTrack;
+    var tracks = canvasStream.getVideoTracks().slice();
+    if (audioTrack) tracks.push(audioTrack);
+    var stream = new MediaStream(tracks);
+
+    var rec;
+    try {
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch (err) {
+      downloadVideoBtn.disabled = false;
+      downloadVideoBtn.textContent = "🎬 تحميل الفيديو (بالصوت الأصلي)";
+      showMsg(stickerMsg, "حصلت مشكلة في تصدير الفيديو — جرّب متصفح تاني 🙏", "error");
+      return;
+    }
+    var chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    rec.onstop = function () {
+      try { exportVid.pause(); } catch (e) {}
+      lastVideoBlob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
+      downloadBlob(lastVideoBlob, "sticker-video.webm");
+      downloadVideoBtn.disabled = false;
+      downloadVideoBtn.textContent = "🎬 تحميل الفيديو (بالصوت الأصلي)";
+      saveVideoBtn.disabled = false;
+      if (audioKept) {
+        showMsg(stickerMsg, "تمام ✅ الفيديو نزل عندك باسم sticker-video.webm وبالصوت الأصلي بتاع الفيديو جواه 🔊 — ابعه على واتساب على طول.", "ok");
+      } else {
+        showMsg(stickerMsg, "الفيديو نزل ✅ بس المتصفح ده مقدرش يحتفظ بصوت الفيديو الأصلي جواه — جرّب تفتح الصفحة من كروم على موبايلك عشان الصوت يطلع مع الفيديو 🙏", "error");
+      }
+    };
+
+    function beginRecording() {
+      vid.removeEventListener("seeked", beginRecording);
+      rec.start(200);
+      vid.play().catch(function () {});
+      try {
+        exportVid.currentTime = startAt;
+        var p = exportVid.play();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+      var left = clipLen;
+      downloadVideoBtn.textContent = "⏳ بيتم تجهيز الفيديو… فاضل " + arabicNum(left) + " ث";
+      var int = setInterval(function () {
+        left -= 0.5;
+        if (left <= 0) {
+          clearInterval(int);
+          if (rec.state !== "inactive") rec.stop();
+        } else {
+          downloadVideoBtn.textContent = "⏳ بيتم تجهيز الفيديو… فاضل " + arabicNum(Math.ceil(left)) + " ث";
+        }
+      }, 500);
+    }
+
+    vid.pause();
+    try { exportVid.pause(); } catch (e) {}
+    try {
+      vid.addEventListener("seeked", beginRecording);
+      vid.currentTime = startAt;
+      // safety: if seeked never fires, start anyway after 900ms
+      setTimeout(function () {
+        if (rec.state === "inactive" && downloadVideoBtn.disabled) {
+          vid.removeEventListener("seeked", beginRecording);
+          beginRecording();
+        }
+      }, 900);
+    } catch (err) {
+      beginRecording();
+    }
+  });
+
+  /* ============ Voice recorder (optional) ============ */
+  var recordBtn = document.getElementById("recordBtn");
+  var stopBtn = document.getElementById("stopBtn");
+  var recStatus = document.getElementById("recStatus");
+  var audioPlayer = document.getElementById("audioPlayer");
+  var downloadAudioBtn = document.getElementById("downloadAudioBtn");
+  var voiceMsg = document.getElementById("voiceMsg");
+
+  var mediaRecorder = null, chunksA = [], audioBlob = null, audioExt = "webm";
+  var timerInt = null, recSeconds = 0, mediaStream = null;
+
+  function fmtTime(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function stopTimer() { if (timerInt) { clearInterval(timerInt); timerInt = null; } }
+
+  recordBtn.addEventListener("click", function () {
+    showMsg(voiceMsg, "", "");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      showMsg(voiceMsg, "المتصفح ده مش بيدعم تسجيل الصوت — جرّب تفتح الصفحة من كروم على موبايلك 🙏", "error");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      mediaStream = stream;
+      chunksA = [];
+      try {
+        mediaRecorder = new MediaRecorder(stream);
+      } catch (err) {
+        showMsg(voiceMsg, "حصلت مشكلة في تشغيل المسجّل — جرّب متصفح تاني 🙏", "error");
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
+      var mt = mediaRecorder.mimeType || "";
+      audioExt = mt.indexOf("ogg") >= 0 ? "ogg" : (mt.indexOf("mp4") >= 0 ? "m4a" : "webm");
+      mediaRecorder.ondataavailable = function (e) {
+        if (e.data && e.data.size > 0) chunksA.push(e.data);
+      };
+      mediaRecorder.onstop = function () {
+        stopTimer();
+        if (mediaStream) mediaStream.getTracks().forEach(function (t) { t.stop(); });
+        audioBlob = new Blob(chunksA, { type: mediaRecorder.mimeType || "audio/webm" });
+        audioPlayer.src = URL.createObjectURL(audioBlob);
+        audioPlayer.style.display = "block";
+        downloadAudioBtn.disabled = false;
+        saveAudioBtn.disabled = false;
+        recStatus.textContent = "التسجيل جاهز 🎧 مدته " + fmtTime(recSeconds);
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+      };
+      mediaRecorder.start();
+      recSeconds = 0;
+      recStatus.innerHTML = '<span class="rec-dot"></span><span class="timer">' + fmtTime(0) + "</span> بيتم التسجيل دلوقتي…";
+      timerInt = setInterval(function () {
+        recSeconds++;
+        recStatus.innerHTML = '<span class="rec-dot"></span><span class="timer">' + fmtTime(recSeconds) + "</span> بيتم التسجيل دلوقتي…";
+      }, 1000);
+      recordBtn.disabled = true;
+      stopBtn.disabled = false;
+    }).catch(function () {
+      showMsg(voiceMsg, "محتاج تديني إذن المايك عشان أقدر أسجّل 🎙️ دوس «سماح» لما المتصفح يطلب الإذن، ولو رفضت قبل كده فعّل المايك من إعدادات المتصفح للموقع ده.", "error");
+    });
+  });
+
+  stopBtn.addEventListener("click", function () {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  });
+
+  downloadAudioBtn.addEventListener("click", function () {
+    if (!audioBlob) return;
+    downloadBlob(audioBlob, "voice." + audioExt);
+    showMsg(voiceMsg, "تمام ✅ الصوت نزل عندك — ابعه في واتساب مع الاستيكر.", "ok");
+  });
+
+  /* ============ Share to WhatsApp ============ */
+  var shareBtn = document.getElementById("shareBtn");
+  var shareMsg = document.getElementById("shareMsg");
+
+  shareBtn.addEventListener("click", function () {
+    showMsg(shareMsg, "", "");
+    if (!mediaType && !audioBlob) {
+      showMsg(shareMsg, "اعمل الاستيكر أو الفيديو الأول (الصوت اختياري)، وبعدين دوس مشاركة 😊", "error");
+      return;
+    }
+    shareBtn.disabled = true;
+    getStickerBlob().then(function (stickerBlob) {
+      var files = [];
+      if (lastVideoBlob) files.push(new File([lastVideoBlob], "sticker-video.webm", { type: lastVideoBlob.type || "video/webm" }));
+      else if (stickerBlob) files.push(new File([stickerBlob], "sticker.webp", { type: "image/webp" }));
+      if (audioBlob) files.push(new File([audioBlob], "voice." + audioExt, { type: audioBlob.type || "audio/webm" }));
+
+      if (mediaType === "video" && !lastVideoBlob) {
+        showMsg(shareMsg, "نزّل الفيديو الأول من زرار «تحميل الفيديو» وبعدين دوس مشاركة 🎬", "error");
+        shareBtn.disabled = false;
+        return;
+      }
+
+      if (files.length && navigator.canShare && navigator.share && navigator.canShare({ files: files })) {
+        navigator.share({ files: files, title: "استيكرات بصوت 🎙️" }).then(function () {
+          showMsg(shareMsg, "اتفتحت المشاركة ✅ اختار واتساب وابعت الملفات سوا.", "ok");
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") {
+            showMsg(shareMsg, "المشاركة اتلغت — دوس تاني لما تبقى جاهز.", "ok");
+          } else {
+            fallbackDownload(stickerBlob);
+          }
+        }).finally(function () { shareBtn.disabled = false; });
+      } else {
+        fallbackDownload(stickerBlob);
+        shareBtn.disabled = false;
+      }
+    });
+
+    function fallbackDownload(stickerBlob) {
+      if (lastVideoBlob) downloadBlob(lastVideoBlob, "sticker-video.webm");
+      else if (stickerBlob) downloadBlob(stickerBlob, "sticker.webp");
+      if (audioBlob) setTimeout(function () { downloadBlob(audioBlob, "voice." + audioExt); }, 350);
+      showMsg(shareMsg, "جهازك مش بيدعم المشاركة المباشرة بالملفات — نزّلتلك الملفات عندك ⬇️ افتح واتساب وابعتها سوا في نفس الشات.", "ok");
+    }
+  });
+
+  /* ============ مكتبتي — personal library in IndexedDB (this device only) ============ */
+  var saveStickerBtn = document.getElementById("saveStickerBtn");
+  var saveVideoBtn = document.getElementById("saveVideoBtn");
+  var saveAudioBtn = document.getElementById("saveAudioBtn");
+  var libList = document.getElementById("libList");
+  var libEmpty = document.getElementById("libEmpty");
+  var libMsg = document.getElementById("libMsg");
+  var DB_NAME = "seif-stickers-library", DB_STORE = "items";
+  var dbPromise = null;
+
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("no-indexeddb")); return; }
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore(DB_STORE, { keyPath: "id", autoIncrement: true });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbPromise;
+  }
+
+  function libAdd(kind, blob, name) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).add({ kind: kind, blob: blob, name: name, createdAt: Date.now() });
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function libGetAll() {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var out = [];
+        var req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).openCursor(null, "prev");
+        req.onsuccess = function () {
+          var cur = req.result;
+          if (cur) { out.push(cur.value); cur.continue(); }
+          else resolve(out);
+        };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function libDelete(id) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  var libURLs = [];
+  function clearLibURLs() {
+    libURLs.forEach(function (u) { URL.revokeObjectURL(u); });
+    libURLs = [];
+  }
+
+  function shareLibraryItem(item) {
+    showMsg(libMsg, "", "");
+    var file = new File([item.blob], item.name, { type: item.blob.type || "application/octet-stream" });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: "من مكتبتي 📚" }).then(function () {
+        showMsg(libMsg, "اتفتحت المشاركة ✅ اختار واتساب وابعت.", "ok");
+      }).catch(function (err) {
+        if (!(err && err.name === "AbortError")) {
+          downloadBlob(item.blob, item.name);
+          showMsg(libMsg, "المشاركة المباشرة مش متاحة هنا — نزّلتلك الملف ⬇️ ابعه من واتساب.", "ok");
+        }
+      });
+    } else {
+      downloadBlob(item.blob, item.name);
+      showMsg(libMsg, "جهازك مش بيدعم المشاركة المباشرة بالملفات — نزّلتلك الملف ⬇️ افتح واتساب وابعه من عندك.", "ok");
+    }
+  }
+
+  function renderLibrary() {
+    libGetAll().then(function (items) {
+      clearLibURLs();
+      libList.innerHTML = "";
+      libEmpty.style.display = items.length ? "none" : "block";
+      items.forEach(function (item) {
+        var url = URL.createObjectURL(item.blob);
+        libURLs.push(url);
+        var box = document.createElement("div");
+        box.className = "lib-item";
+        var mediaEl;
+        if (item.kind === "image") {
+          mediaEl = document.createElement("img");
+          mediaEl.src = url;
+          mediaEl.alt = item.name;
+        } else if (item.kind === "video") {
+          mediaEl = document.createElement("video");
+          mediaEl.src = url;
+          mediaEl.controls = true;
+          mediaEl.playsInline = true;
+          mediaEl.setAttribute("playsinline", "");
+          mediaEl.preload = "metadata";
+        } else {
+          mediaEl = document.createElement("audio");
+          mediaEl.src = url;
+          mediaEl.controls = true;
+          mediaEl.style.display = "block";
+        }
+        box.appendChild(mediaEl);
+        var meta = document.createElement("div");
+        meta.className = "lib-meta";
+        var d = new Date(item.createdAt);
+        meta.textContent = item.name + " • " + d.toLocaleDateString("ar-EG") + " " +
+          d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+        box.appendChild(meta);
+        var actions = document.createElement("div");
+        actions.className = "lib-actions";
+        var dlBtn = document.createElement("button");
+        dlBtn.className = "btn-blue";
+        dlBtn.textContent = "⬇️ تحميل";
+        dlBtn.addEventListener("click", function () { downloadBlob(item.blob, item.name); });
+        var shBtn = document.createElement("button");
+        shBtn.className = "btn-primary";
+        shBtn.textContent = "💬 واتساب";
+        shBtn.addEventListener("click", function () { shareLibraryItem(item); });
+        var delBtn = document.createElement("button");
+        delBtn.className = "btn-red";
+        delBtn.textContent = "🗑️ حذف";
+        delBtn.addEventListener("click", function () {
+          libDelete(item.id).then(renderLibrary).catch(function () {});
+        });
+        actions.appendChild(dlBtn);
+        actions.appendChild(shBtn);
+        actions.appendChild(delBtn);
+        box.appendChild(actions);
+        libList.appendChild(box);
+      });
+    }).catch(function () {
+      libEmpty.textContent = "المكتبة مش متاحة في المتصفح ده 🙏 جرّب كروم على موبايلك.";
+      libEmpty.style.display = "block";
+    });
+  }
+
+  saveStickerBtn.addEventListener("click", function () {
+    getStickerBlob().then(function (blob) {
+      if (!blob) {
+        showMsg(stickerMsg, "اعمل الاستيكر الأول 📷", "error");
+        return;
+      }
+      libAdd("image", blob, "sticker-" + Date.now() + ".webp").then(function () {
+        showMsg(stickerMsg, "اتحفظ في مكتبتك 📚✅ هتلاقيه تحت في «مكتبتي».", "ok");
+        renderLibrary();
+      }).catch(function () {
+        showMsg(stickerMsg, "معرفتش أحفظ في المكتبة — المتصفح ده ممكن يكون مش بيدعم التخزين المحلي 🙏", "error");
+      });
+    });
+  });
+
+  saveVideoBtn.addEventListener("click", function () {
+    if (!lastVideoBlob) {
+      showMsg(stickerMsg, "نزّل الفيديو الأول من زرار «تحميل الفيديو» وبعدين احفظه 🎬", "error");
+      return;
+    }
+    libAdd("video", lastVideoBlob, "clip-" + Date.now() + ".webm").then(function () {
+      showMsg(stickerMsg, "اتحفظ في مكتبتك 📚✅ هتلاقيه تحت في «مكتبتي».", "ok");
+      renderLibrary();
+    }).catch(function () {
+      showMsg(stickerMsg, "معرفتش أحفظ في المكتبة — المتصفح ده ممكن يكون مش بيدعم التخزين المحلي 🙏", "error");
+    });
+  });
+
+  saveAudioBtn.addEventListener("click", function () {
+    if (!audioBlob) {
+      showMsg(voiceMsg, "سجّل صوتك الأول 🎙️", "error");
+      return;
+    }
+    libAdd("audio", audioBlob, "voice-" + Date.now() + "." + audioExt).then(function () {
+      showMsg(voiceMsg, "اتحفظ في مكتبتك 📚✅ هتلاقيه تحت في «مكتبتي».", "ok");
+      renderLibrary();
+    }).catch(function () {
+      showMsg(voiceMsg, "معرفتش أحفظ في المكتبة — المتصفح ده ممكن يكون مش بيدعم التخزين المحلي 🙏", "error");
+    });
+  });
+
+  draw();
+  renderLibrary();
+})();
+</script>
+</body>
+</html>

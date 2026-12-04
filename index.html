@@ -136,6 +136,50 @@
   .msg.error { background: #3a1522; border: 1px solid #e0245e; color: #ffb3c8; display: block; }
   .msg.ok { background: #12351f; border: 1px solid #25d366; color: #b9f4cd; display: block; }
 
+  /* ===== Post-creation result panel (send to WhatsApp) ===== */
+  .result-panel {
+    display: none;
+    margin-top: 14px;
+    border: 1.5px solid #25d366;
+    background: #10231a;
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+  }
+  .result-panel .rp-title { font-size: 16.5px; font-weight: 800; }
+  .result-panel .rp-share {
+    background: #25d366;
+    color: #06230f;
+    font-size: 19px;
+    font-weight: 900;
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .result-panel .rp-dl {
+    display: inline-block;
+    width: auto;
+    background: none;
+    border: none;
+    color: #9fb0bd;
+    font-size: 14px;
+    font-weight: 400;
+    text-decoration: underline;
+    padding: 6px 10px;
+    margin-top: 10px;
+  }
+  .share-warning {
+    background: #33270f;
+    border: 1px solid #ffb020;
+    color: #ffe1a8;
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-top: 10px;
+    text-align: start;
+  }
+  .share-warning button { background: #ffb020; color: #231600; }
+
   /* ===== Category chips ===== */
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
@@ -293,6 +337,7 @@
         <p class="hint">الفيديو هينزل بصيغة WebM <b>وبصوته الأصلي جواه</b> 🔊 — زي مقاطع الجُمل المشهورة من الأفلام، تقدر تبعته على واتساب على طول.</p>
       </div>
       <div class="msg" id="stickerMsg"></div>
+      <div class="result-panel" id="stickerResult"></div>
     </section>
 
     <!-- ===== Voice recorder (optional) ===== -->
@@ -319,6 +364,7 @@
       <button class="btn-primary" id="downloadAudioBtn" disabled>⬇️ تحميل الصوت</button>
       <button class="btn-dark" id="saveAudioBtn" disabled>💾 احفظ الصوت في مكتبتي</button>
       <div class="msg" id="voiceMsg"></div>
+      <div class="result-panel" id="voiceResult"></div>
     </section>
 
     <!-- ===== Share ===== -->
@@ -350,6 +396,89 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  /* ============ Post-creation result panel: send straight to WhatsApp ============ */
+  function canShareFiles(file) {
+    try {
+      return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (e) { return false; }
+  }
+
+  function copyPageLink(btn) {
+    var url = window.location.href;
+    function done() {
+      var old = btn.textContent;
+      btn.textContent = "✅ اتنسخ اللينك — افتحه في كروم";
+      setTimeout(function () { btn.textContent = old; }, 2500);
+    }
+    function fallbackCopy() {
+      var ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.cssText = "position:fixed;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      try { if (document.execCommand("copy")) done(); } catch (e) {}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  // Shows the big «ابعت على واتساب» panel for a freshly created file.
+  // If file-sharing is unavailable (e.g. WhatsApp's in-app browser), shows
+  // the Chrome warning + copy-link button instead. Download stays as a
+  // small secondary link in both cases.
+  function presentResult(container, file, readyText) {
+    container.innerHTML = "";
+    container.style.display = "block";
+
+    var title = document.createElement("div");
+    title.className = "rp-title";
+    title.textContent = readyText;
+    container.appendChild(title);
+
+    if (canShareFiles(file)) {
+      var shareBtn = document.createElement("button");
+      shareBtn.className = "rp-share";
+      shareBtn.textContent = "📤 ابعت على واتساب";
+      shareBtn.addEventListener("click", function () {
+        navigator.share({ files: [file], title: "استيكرات بصوت 🎙️" }).catch(function (err) {
+          if (err && err.name === "AbortError") return; // user closed the sheet — fine
+          downloadBlob(file, file.name);
+        });
+      });
+      container.appendChild(shareBtn);
+      var hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = "هتتفتح قائمة المشاركة — اختار واتساب، وبعدين الشات اللي عايزه، وابعت ✅";
+      container.appendChild(hint);
+    } else {
+      var warn = document.createElement("div");
+      warn.className = "share-warning";
+      var warnText = document.createElement("div");
+      warnText.textContent = "⚠️ زرار الإرسال لواتساب بيشتغل لما تفتح اللينك في متصفح كروم — انسخ اللينك وافتحه هناك";
+      warn.appendChild(warnText);
+      var copyBtn = document.createElement("button");
+      copyBtn.textContent = "📋 نسخ اللينك";
+      copyBtn.addEventListener("click", function () { copyPageLink(copyBtn); });
+      warn.appendChild(copyBtn);
+      container.appendChild(warn);
+    }
+
+    var dl = document.createElement("button");
+    dl.className = "rp-dl";
+    dl.textContent = "أو حمّله على الموبايل";
+    dl.addEventListener("click", function () { downloadBlob(file, file.name); });
+    container.appendChild(dl);
+  }
+
+  function hideResult(container) {
+    container.innerHTML = "";
+    container.style.display = "none";
   }
 
   function arabicNum(n) {
@@ -399,6 +528,7 @@
   var textTopEl = document.getElementById("textTop");
   var textBottomEl = document.getElementById("textBottom");
   var stickerMsg = document.getElementById("stickerMsg");
+  var stickerResult = document.getElementById("stickerResult");
   var videoControls = document.getElementById("videoControls");
   var clipLenEl = document.getElementById("clipLen");
   var startSlider = document.getElementById("startSlider");
@@ -506,6 +636,7 @@
     lastVideoBlob = null;
     saveVideoBtn.disabled = true;
     showMsg(stickerMsg, "", "");
+    hideResult(stickerResult);
 
     if (isImage) {
       mediaType = "image";
@@ -616,8 +747,8 @@
         showMsg(stickerMsg, "المتصفح معرفش يطلّع الاستيكر — جرّب متصفح تاني 🙏", "error");
         return;
       }
-      downloadBlob(blob, "sticker.webp");
-      showMsg(stickerMsg, "تمام ✅ الاستيكر نزل عندك باسم sticker.webp — افتح واتساب وابعه كاستيكر.", "ok");
+      presentResult(stickerResult, new File([blob], "sticker.webp", { type: "image/webp" }), "الاستيكر جاهز ✅");
+      showMsg(stickerMsg, "الاستيكر اتعمل ✅ دوس «📤 ابعت على واتساب» اللي تحت عشان تبعته على طول، أو حمّله على الموبايل.", "ok");
     });
   });
 
@@ -718,15 +849,15 @@
     rec.onstop = function () {
       try { exportVid.pause(); } catch (e) {}
       lastVideoBlob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
-      downloadBlob(lastVideoBlob, "sticker-video.webm");
+      presentResult(stickerResult, new File([lastVideoBlob], "sticker-video.webm", { type: lastVideoBlob.type || "video/webm" }), "الفيديو جاهز ✅");
       downloadVideoBtn.disabled = false;
       downloadVideoBtn.textContent = "🎬 تحميل الفيديو (بالصوت الأصلي)";
       saveVideoBtn.disabled = false;
       autoFillName(saveNameEl, "video");
       if (audioKept) {
-        showMsg(stickerMsg, "تمام ✅ الفيديو نزل عندك باسم sticker-video.webm وبالصوت الأصلي بتاع الفيديو جواه 🔊 — ابعه على واتساب على طول.", "ok");
+        showMsg(stickerMsg, "تمام ✅ الفيديو اتعمل وبالصوت الأصلي بتاع الفيديو جواه 🔊 — دوس «📤 ابعت على واتساب» اللي تحت عشان تبعته على طول.", "ok");
       } else {
-        showMsg(stickerMsg, "الفيديو نزل ✅ بس المتصفح ده مقدرش يحتفظ بصوت الفيديو الأصلي جواه — جرّب تفتح الصفحة من كروم على موبايلك عشان الصوت يطلع مع الفيديو 🙏", "error");
+        showMsg(stickerMsg, "الفيديو اتعمل ✅ بس المتصفح ده مقدرش يحتفظ بصوت الفيديو الأصلي جواه — جرّب تفتح الصفحة من كروم على موبايلك عشان الصوت يطلع مع الفيديو 🙏", "error");
       }
     };
 
@@ -778,6 +909,7 @@
   var audioNameEl = document.getElementById("audioName");
   var audioCatEl = document.getElementById("audioCategory");
   var voiceMsg = document.getElementById("voiceMsg");
+  var voiceResult = document.getElementById("voiceResult");
 
   var mediaRecorder = null, chunksA = [], audioBlob = null, audioExt = "webm";
   var timerInt = null, recSeconds = 0, mediaStream = null;
@@ -790,6 +922,7 @@
 
   recordBtn.addEventListener("click", function () {
     showMsg(voiceMsg, "", "");
+    hideResult(voiceResult);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
       showMsg(voiceMsg, "المتصفح ده مش بيدعم تسجيل الصوت — جرّب تفتح الصفحة من كروم على موبايلك 🙏", "error");
       return;
@@ -818,6 +951,7 @@
         downloadAudioBtn.disabled = false;
         saveAudioBtn.disabled = false;
         autoFillName(audioNameEl, "audio");
+        presentResult(voiceResult, new File([audioBlob], "voice." + audioExt, { type: audioBlob.type || "audio/webm" }), "التسجيل جاهز 🎧");
         recStatus.textContent = "التسجيل جاهز 🎧 مدته " + fmtTime(recSeconds);
         recordBtn.disabled = false;
         stopBtn.disabled = true;
